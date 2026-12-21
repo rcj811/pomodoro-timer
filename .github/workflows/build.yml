@@ -74,9 +74,15 @@ jobs:
           - api: 26
             profile: Nexus 5
             name: android8-small
+            setup: "true"
           - api: 34
             profile: pixel_6
             name: android14
+            setup: "true"
+          - api: 34
+            profile: pixel_6
+            name: android14-bigfont
+            setup: "adb shell settings put system font_scale 1.3 && adb shell wm density 540"
     steps:
       - uses: actions/checkout@v4
 
@@ -106,6 +112,7 @@ jobs:
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
           script: |
             adb shell rm -f /data/local/tmp/pomo_*.png
+            ${{ matrix.setup }}
             gradle --no-daemon connectedDebugAndroidTest || touch test-failed
             mkdir -p shots
             for f in $(adb shell ls /data/local/tmp | tr -d '\r' | grep pomo_); do adb pull /data/local/tmp/$f shots/; done

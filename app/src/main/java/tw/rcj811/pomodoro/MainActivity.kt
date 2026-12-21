@@ -39,8 +39,9 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -125,99 +126,111 @@ private fun TimerScreen(onOpenSettings: () -> Unit) {
     val progress = if (st.status == Status.IDLE) 0f else (1f - remaining / total).coerceIn(0f, 1f)
     val bg by animateColorAsState(phaseBg(st.phase), tween(600), label = "bg")
     val today = if (st.todayKey == Store.today()) st.todayCount else 0
-    // 依螢幕高度縮放圓環，小手機也放得下底部按鈕
-    val screenH = LocalConfiguration.current.screenHeightDp
-    val ringDp = (screenH - 345).coerceIn(200, 290)
-    val scale = ringDp / 290f
-
+    // 主畫面字體最多放大 1.1 倍，避免手機設了大字體時版面爆掉
+    val sysDensity = LocalDensity.current
+    CompositionLocalProvider(
+        LocalDensity provides Density(sysDensity.density, sysDensity.fontScale.coerceAtMost(1.1f))
+    ) {
     Box(Modifier.fillMaxSize().background(bg)) {
         Column(
-            Modifier.fillMaxSize().systemBarsPadding().padding(horizontal = 24.dp),
+            Modifier.fillMaxSize().systemBarsPadding().padding(horizontal = 20.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             // 頂列
-            Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
-                    Text("POMODORO", color = Cream.copy(alpha = .7f), fontSize = 12.sp,
-                        letterSpacing = 4.sp, fontWeight = FontWeight.Bold)
-                    Text("今天完成 $today 顆 🍅", color = Cream, fontSize = 15.sp)
+                    Text("POMODORO", color = Cream.copy(alpha = .7f), fontSize = 11.sp,
+                        letterSpacing = 4.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                    Text("今天完成 $today 顆 🍅", color = Cream, fontSize = 15.sp, maxLines = 1)
                 }
                 IconButton(onClick = onOpenSettings) {
                     Icon(Icons.Filled.Settings, contentDescription = "設定", tint = Cream)
                 }
             }
 
-            Spacer(Modifier.height(20.dp))
+            Spacer(Modifier.height(10.dp))
 
-            // 階段切換
+            // 階段切換（三格等寬，不會換行）
             Row(
-                Modifier.clip(RoundedCornerShape(50)).background(Color.Black.copy(alpha = .14f)).padding(4.dp),
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(50))
+                    .background(Color.Black.copy(alpha = .14f)).padding(4.dp),
                 horizontalArrangement = Arrangement.spacedBy(4.dp)
             ) {
                 Phase.entries.forEach { p ->
                     val sel = p == st.phase
-                    Text(
-                        p.label,
-                        color = if (sel) phaseBg(st.phase) else Cream,
-                        fontWeight = if (sel) FontWeight.Bold else FontWeight.Normal,
-                        fontSize = 14.sp,
-                        modifier = Modifier
+                    Box(
+                        Modifier
+                            .weight(1f)
                             .clip(RoundedCornerShape(50))
                             .background(if (sel) Cream else Color.Transparent)
                             .clickable { TimerController.selectPhase(ctx, p); refresh() }
-                            .padding(horizontal = 16.dp, vertical = 8.dp)
-                    )
-                }
-            }
-
-            Spacer(Modifier.weight(1f))
-
-            // 圓環
-            Box(Modifier.size(ringDp.dp), contentAlignment = Alignment.Center) {
-                Canvas(Modifier.fillMaxSize()) {
-                    val stroke = 14.dp.toPx()
-                    val inset = stroke / 2
-                    val arcSize = Size(size.width - stroke, size.height - stroke)
-                    drawArc(Color.Black.copy(alpha = .15f), 0f, 360f, false,
-                        topLeft = Offset(inset, inset), size = arcSize, style = Stroke(stroke))
-                    drawArc(Cream, -90f, 360f * (1f - progress), false,
-                        topLeft = Offset(inset, inset), size = arcSize,
-                        style = Stroke(stroke, cap = StrokeCap.Round))
-                    // 刻度
-                    val r = size.width / 2 - stroke * 2.2f
-                    for (i in 0 until 60) {
-                        val a = Math.toRadians(i * 6.0 - 90)
-                        val len = if (i % 5 == 0) 10.dp.toPx() else 4.dp.toPx()
-                        val c = Offset(size.width / 2, size.height / 2)
-                        val p1 = Offset(c.x + (r * Math.cos(a)).toFloat(), c.y + (r * Math.sin(a)).toFloat())
-                        val p2 = Offset(c.x + ((r - len) * Math.cos(a)).toFloat(), c.y + ((r - len) * Math.sin(a)).toFloat())
-                        drawLine(Cream.copy(alpha = if (i % 5 == 0) .55f else .25f), p1, p2, 2.dp.toPx())
+                            .padding(vertical = 8.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            p.label,
+                            color = if (sel) phaseBg(st.phase) else Cream,
+                            fontWeight = if (sel) FontWeight.Bold else FontWeight.Normal,
+                            fontSize = 14.sp, maxLines = 1, softWrap = false
+                        )
                     }
                 }
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text(
-                        if (st.phase == Phase.FOCUS) s.taskName else "休息一下",
-                        color = Cream.copy(alpha = .85f), fontSize = 16.sp, maxLines = 1,
-                        modifier = Modifier.widthIn(max = 200.dp), textAlign = TextAlign.Center
-                    )
-                    Text(
-                        TimerEngine.format(remaining),
-                        color = Cream,
-                        style = TextStyle(fontSize = (68 * scale).sp, fontWeight = FontWeight.Light,
-                            fontFamily = FontFamily.SansSerif, fontFeatureSettings = "tnum")
-                    )
-                    Text(
-                        when (st.status) {
-                            Status.RUNNING -> "進行中"
-                            Status.PAUSED -> "已暫停"
-                            Status.IDLE -> "準備好了"
-                        },
-                        color = Cream.copy(alpha = .7f), fontSize = 13.sp, letterSpacing = 2.sp
-                    )
-                }
             }
 
-            Spacer(Modifier.height(18.dp))
+            // 圓環：自動填滿剩下的空間
+            BoxWithConstraints(
+                Modifier.weight(1f).fillMaxWidth().padding(vertical = 10.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                val side = minOf(maxWidth, maxHeight, 300.dp)
+                val d = LocalDensity.current
+                val bigSp = with(d) { (side * 0.22f).toSp() }
+                val midSp = with(d) { (side * 0.056f).toSp() }
+                val smallSp = with(d) { (side * 0.045f).toSp() }
+                Box(Modifier.size(side), contentAlignment = Alignment.Center) {
+                    Canvas(Modifier.fillMaxSize()) {
+                        val stroke = size.width * 0.048f
+                        val inset = stroke / 2
+                        val arcSize = Size(size.width - stroke, size.height - stroke)
+                        drawArc(Color.Black.copy(alpha = .15f), 0f, 360f, false,
+                            topLeft = Offset(inset, inset), size = arcSize, style = Stroke(stroke))
+                        drawArc(Cream, -90f, 360f * (1f - progress), false,
+                            topLeft = Offset(inset, inset), size = arcSize,
+                            style = Stroke(stroke, cap = StrokeCap.Round))
+                        // 刻度
+                        val r = size.width / 2 - stroke * 2.2f
+                        val c = Offset(size.width / 2, size.height / 2)
+                        for (i in 0 until 60) {
+                            val a = Math.toRadians(i * 6.0 - 90)
+                            val len = if (i % 5 == 0) size.width * 0.034f else size.width * 0.014f
+                            val p1 = Offset(c.x + (r * Math.cos(a)).toFloat(), c.y + (r * Math.sin(a)).toFloat())
+                            val p2 = Offset(c.x + ((r - len) * Math.cos(a)).toFloat(), c.y + ((r - len) * Math.sin(a)).toFloat())
+                            drawLine(Cream.copy(alpha = if (i % 5 == 0) .55f else .25f), p1, p2, size.width * 0.007f)
+                        }
+                    }
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text(
+                            if (st.phase == Phase.FOCUS) s.taskName else "休息一下",
+                            color = Cream.copy(alpha = .85f), fontSize = midSp, maxLines = 1,
+                            modifier = Modifier.widthIn(max = side * 0.62f), textAlign = TextAlign.Center
+                        )
+                        Text(
+                            TimerEngine.format(remaining),
+                            color = Cream, maxLines = 1,
+                            style = TextStyle(fontSize = bigSp, fontWeight = FontWeight.Light,
+                                fontFamily = FontFamily.SansSerif, fontFeatureSettings = "tnum")
+                        )
+                        Text(
+                            when (st.status) {
+                                Status.RUNNING -> "進行中"
+                                Status.PAUSED -> "已暫停"
+                                Status.IDLE -> "準備好了"
+                            },
+                            color = Cream.copy(alpha = .7f), fontSize = smallSp, letterSpacing = 2.sp, maxLines = 1
+                        )
+                    }
+                }
+            }
 
             // 本輪進度點
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -225,16 +238,16 @@ private fun TimerScreen(onOpenSettings: () -> Unit) {
                 for (i in 0 until rounds) {
                     val done = i < st.completedInCycle
                     Box(
-                        Modifier.size(12.dp).clip(CircleShape)
+                        Modifier.size(11.dp).clip(CircleShape)
                             .background(if (done) Cream else Color.Transparent)
                             .border(2.dp, Cream.copy(alpha = .8f), CircleShape)
                     )
                 }
             }
             Text("每 ${s.rounds} 顆番茄後長休息", color = Cream.copy(alpha = .65f), fontSize = 12.sp,
-                modifier = Modifier.padding(top = 6.dp))
+                maxLines = 1, modifier = Modifier.padding(top = 4.dp))
 
-            Spacer(Modifier.weight(1f))
+            Spacer(Modifier.height(14.dp))
 
             // 主按鈕
             val mainLabel = when (st.status) {
@@ -245,7 +258,7 @@ private fun TimerScreen(onOpenSettings: () -> Unit) {
             Box(
                 Modifier
                     .fillMaxWidth()
-                    .height(64.dp)
+                    .height(58.dp)
                     .clip(RoundedCornerShape(20.dp))
                     .background(Cream)
                     .clickable {
@@ -264,15 +277,16 @@ private fun TimerScreen(onOpenSettings: () -> Unit) {
                 contentAlignment = Alignment.Center
             ) {
                 Text(mainLabel, color = phaseBg(st.phase), fontSize = 20.sp, fontWeight = FontWeight.Bold,
-                    letterSpacing = 2.sp)
+                    letterSpacing = 2.sp, maxLines = 1)
             }
-            Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(10.dp))
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 GhostButton("重設", Modifier.weight(1f)) { TimerController.reset(ctx); refresh() }
                 GhostButton("跳過", Modifier.weight(1f)) { TimerController.skip(ctx); refresh() }
             }
-            Spacer(Modifier.height(20.dp))
+            Spacer(Modifier.height(12.dp))
         }
+    }
     }
 }
 
@@ -285,7 +299,7 @@ private fun GhostButton(text: String, modifier: Modifier = Modifier, onClick: ()
             .border(1.5.dp, Cream.copy(alpha = .6f), RoundedCornerShape(16.dp))
             .clickable(onClick = onClick),
         contentAlignment = Alignment.Center
-    ) { Text(text, color = Cream, fontSize = 16.sp) }
+    ) { Text(text, color = Cream, fontSize = 16.sp, maxLines = 1) }
 }
 
 /* ───────────────────────── 設定畫面 ───────────────────────── */
