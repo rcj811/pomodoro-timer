@@ -127,7 +127,7 @@ private fun TimerScreen(onOpenSettings: () -> Unit) {
     val today = if (st.todayKey == Store.today()) st.todayCount else 0
     // 依螢幕高度縮放圓環，小手機也放得下底部按鈕
     val screenH = LocalConfiguration.current.screenHeightDp
-    val ringDp = (screenH - 420).coerceIn(170, 290)
+    val ringDp = (screenH - 345).coerceIn(200, 290)
     val scale = ringDp / 290f
 
     Box(Modifier.fillMaxSize().background(bg)) {
