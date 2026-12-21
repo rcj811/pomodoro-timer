@@ -17,7 +17,6 @@ class AlarmService : Service() {
 
     companion object {
         const val EXTRA_PHASE = "phase"
-        const val ACTION_STOP = "tw.rcj811.pomodoro.STOP_RING"
 
         /** 目前是否正在以前景服務響鈴（給畫面與測試查看）。 */
         @Volatile var isRinging = false
@@ -28,13 +27,29 @@ class AlarmService : Service() {
             ctx.startForegroundService(i)
         }
 
+        private var instance: AlarmService? = null
+        private val mainHandler = Handler(Looper.getMainLooper())
+
+        /**
+         * 停止響鈴：直接通知正在跑的服務，不再用 startService 送指令，
+         * 避免「剛要響鈴、同時按停止／開始」時系統判定前景服務沒啟動而閃退。
+         */
+        @Suppress("UNUSED_PARAMETER")
         fun stop(ctx: Context) {
-            try {
-                ctx.startService(Intent(ctx, AlarmService::class.java).setAction(ACTION_STOP))
-            } catch (_: Exception) {
-                ctx.getSystemService(NotificationManager::class.java).cancel(Notifications.ID_ALERT)
-            }
+            val r = Runnable { instance?.requestStop() }
+            if (Looper.myLooper() == Looper.getMainLooper()) r.run() else mainHandler.post(r)
         }
+    }
+
+    private var lastStartId = 0
+
+    override fun onCreate() {
+        super.onCreate()
+        instance = this
+    }
+
+    fun requestStop() {
+        if (ringer != null) finishRinging()
     }
 
     private var ringer: Ringer? = null
@@ -46,11 +61,7 @@ class AlarmService : Service() {
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        if (intent?.action == ACTION_STOP) {
-            if (ringer == null) { stopSelf(); return START_NOT_STICKY }
-            finishRinging()
-            return START_NOT_STICKY
-        }
+        lastStartId = startId
         val s = Store.settings(this)
         finished = runCatching { Phase.valueOf(intent?.getStringExtra(EXTRA_PHASE) ?: "") }.getOrDefault(Phase.FOCUS)
         text = if (finished == Phase.FOCUS) s.focusEndText else s.breakEndText
@@ -64,7 +75,7 @@ class AlarmService : Service() {
             // 萬一系統不允許前景服務，至少留下通知
             getSystemService(NotificationManager::class.java).notify(Notifications.ID_ALERT,
                 Notifications.buildAlert(this, finished, text, ringing = false, st = Store.state(this)))
-            stopSelf()
+            stopSelf(startId)
             return START_NOT_STICKY
         }
 
@@ -94,10 +105,12 @@ class AlarmService : Service() {
             Notifications.buildAlert(this, finished, text, ringing = false, st = Store.state(this)))
         wakeLock?.let { if (it.isHeld) it.release() }
         wakeLock = null
-        stopSelf()
+        // 只有在沒有更新的響鈴請求時才真的結束服務
+        stopSelf(lastStartId)
     }
 
     override fun onDestroy() {
+        if (instance === this) instance = null
         isRinging = false
         handler.removeCallbacksAndMessages(null)
         ringer?.stop()

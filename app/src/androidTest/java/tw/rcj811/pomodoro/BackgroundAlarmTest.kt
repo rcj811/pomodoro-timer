@@ -92,6 +92,21 @@ class BackgroundAlarmTest {
     }
 
     @Test
+    fun ringAndStopAtSameMoment_doesNotCrash() {
+        Store.saveSettings(ctx, Settings(ringSeconds = 3, volume = 0))
+        repeat(5) {
+            AlarmService.ring(ctx, Phase.FOCUS)
+            AlarmService.stop(ctx)          // 幾乎同時按停止
+            Thread.sleep(50)
+            AlarmService.ring(ctx, Phase.SHORT_BREAK)
+            Thread.sleep(300)
+            AlarmService.stop(ctx)
+        }
+        Thread.sleep(12_000)                // 若會閃退，這段時間內就會發生
+        assertTrue(waitFor(10_000) { !AlarmService.isRinging })
+    }
+
+    @Test
     fun autoNext_startsNextPhaseAutomatically() {
         Store.saveSettings(ctx, Settings(ringSeconds = 3, volume = 0, autoNext = true))
         TimerController.start(ctx, overrideMs = 2500)
