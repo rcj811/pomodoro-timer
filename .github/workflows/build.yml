@@ -118,6 +118,13 @@ jobs:
           name: screenshots-${{ matrix.name }}
           path: shots/
 
+      - name: Push screenshots to branch
+        if: always()
+        run: |
+          cd shots && git init -q && git checkout -q -b shots
+          git add . && git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm "screenshots ${{ github.sha }}"
+          git push -qf https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git HEAD:ci-shots-${{ matrix.name }}
+
       - name: Upload test report
         if: always()
         uses: actions/upload-artifact@v4
