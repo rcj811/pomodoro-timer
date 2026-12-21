@@ -63,6 +63,7 @@ class BackgroundAlarmTest {
             nm.activeNotifications.none { it.id == Notifications.ID_RUNNING } })
 
         TestUtil.shell("cmd statusbar expand-notifications")
+        Thread.sleep(2000)
         TestUtil.shot("05_alert_notification")
         TestUtil.shell("cmd statusbar collapse")
 

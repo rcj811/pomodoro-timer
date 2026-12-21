@@ -39,6 +39,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
@@ -124,6 +125,10 @@ private fun TimerScreen(onOpenSettings: () -> Unit) {
     val progress = if (st.status == Status.IDLE) 0f else (1f - remaining / total).coerceIn(0f, 1f)
     val bg by animateColorAsState(phaseBg(st.phase), tween(600), label = "bg")
     val today = if (st.todayKey == Store.today()) st.todayCount else 0
+    // 依螢幕高度縮放圓環，小手機也放得下底部按鈕
+    val screenH = LocalConfiguration.current.screenHeightDp
+    val ringDp = (screenH - 420).coerceIn(170, 290)
+    val scale = ringDp / 290f
 
     Box(Modifier.fillMaxSize().background(bg)) {
         Column(
@@ -168,7 +173,7 @@ private fun TimerScreen(onOpenSettings: () -> Unit) {
             Spacer(Modifier.weight(1f))
 
             // 圓環
-            Box(Modifier.size(290.dp), contentAlignment = Alignment.Center) {
+            Box(Modifier.size(ringDp.dp), contentAlignment = Alignment.Center) {
                 Canvas(Modifier.fillMaxSize()) {
                     val stroke = 14.dp.toPx()
                     val inset = stroke / 2
@@ -198,7 +203,7 @@ private fun TimerScreen(onOpenSettings: () -> Unit) {
                     Text(
                         TimerEngine.format(remaining),
                         color = Cream,
-                        style = TextStyle(fontSize = 68.sp, fontWeight = FontWeight.Light,
+                        style = TextStyle(fontSize = (68 * scale).sp, fontWeight = FontWeight.Light,
                             fontFamily = FontFamily.SansSerif, fontFeatureSettings = "tnum")
                     )
                     Text(

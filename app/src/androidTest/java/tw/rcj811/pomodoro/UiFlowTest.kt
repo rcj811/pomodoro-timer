@@ -9,6 +9,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.rule.GrantPermissionRule
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -43,10 +44,26 @@ class UiFlowTest {
         compose.onAllNodesWithText(t).fetchSemanticsNodes().isNotEmpty()
     }
 
+    /** 「重設／跳過」不能被導覽列遮住。 */
+    private fun assertBottomButtonsFullyVisible() {
+        var limit = 0f
+        scenario!!.onActivity { act ->
+            val v = act.window.decorView
+            @Suppress("DEPRECATION")
+            val nav = v.rootWindowInsets?.systemWindowInsetBottom ?: 0
+            limit = (v.height - nav).toFloat()
+        }
+        for (t in listOf("重設", "跳過")) {
+            val b = compose.onNodeWithText(t).fetchSemanticsNode().boundsInWindow
+            assertTrue("「$t」底部 ${b.bottom} 超出可視範圍 $limit", b.bottom <= limit + 1f)
+        }
+    }
+
     @Test
     fun mainButtons_startPauseResumeReset() {
         waitText("25:00")
         compose.onNodeWithText("開始專注").assertIsDisplayed()
+        assertBottomButtonsFullyVisible()
         TestUtil.shot("01_main_idle")
 
         compose.onNodeWithText("開始專注").performClick()
