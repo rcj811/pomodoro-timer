@@ -19,6 +19,10 @@ class AlarmService : Service() {
         const val EXTRA_PHASE = "phase"
         const val ACTION_STOP = "tw.rcj811.pomodoro.STOP_RING"
 
+        /** 目前是否正在以前景服務響鈴（給畫面與測試查看）。 */
+        @Volatile var isRinging = false
+            private set
+
         fun ring(ctx: Context, finished: Phase) {
             val i = Intent(ctx, AlarmService::class.java).putExtra(EXTRA_PHASE, finished.name)
             ctx.startForegroundService(i)
@@ -64,6 +68,7 @@ class AlarmService : Service() {
             return START_NOT_STICKY
         }
 
+        isRinging = true
         val pm = getSystemService(PowerManager::class.java)
         wakeLock?.let { if (it.isHeld) it.release() }
         wakeLock = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "pomodoro:ring").apply {
@@ -79,6 +84,7 @@ class AlarmService : Service() {
     }
 
     private fun finishRinging() {
+        isRinging = false
         handler.removeCallbacksAndMessages(null)
         ringer?.stop()
         ringer = null
@@ -92,6 +98,7 @@ class AlarmService : Service() {
     }
 
     override fun onDestroy() {
+        isRinging = false
         handler.removeCallbacksAndMessages(null)
         ringer?.stop()
         ringer = null
