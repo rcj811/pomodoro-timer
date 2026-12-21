@@ -1,0 +1,15 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="108" android:viewportHeight="108">
+    <!-- tomato body -->
+    <path android:fillColor="#FFF3E6"
+        android:pathData="M54,37 C68,37 77,47 77,60 C77,73 67,81 54,81 C41,81 31,73 31,60 C31,47 40,37 54,37 Z" />
+    <!-- leaves -->
+    <path android:fillColor="#4CAF50"
+        android:pathData="M54,42 L47,33 L53,36 L54,29 L56,36 L62,33 L58,40 L66,41 L57,44 Z" />
+    <!-- clock hands -->
+    <path android:strokeColor="#C9483B" android:strokeWidth="4" android:strokeLineCap="round"
+        android:pathData="M54,61 L54,49 M54,61 L63,66" />
+    <path android:fillColor="#C9483B"
+        android:pathData="M54,58 a3,3 0 1,0 0.01,0 Z" />
+</vector>
