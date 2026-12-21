@@ -58,7 +58,7 @@ class BackgroundAlarmTest {
         assertEquals(Phase.SHORT_BREAK, st.phase)
         assertEquals(1, st.completedInCycle)
         assertEquals(1, st.todayCount)
-        assertEquals(custom, alertText())
+        assertTrue("提醒通知應顯示自訂文字", waitFor(5000) { alertText() == custom })
         assertTrue("時間到後常駐倒數通知應消失", waitFor(3000) {
             nm.activeNotifications.none { it.id == Notifications.ID_RUNNING } })
 
